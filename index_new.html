@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#0D1117] text-[#C9D1D9]">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Warehouse Inventory Movement Dashboard</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            themeBg: '#0D1117',
+            themeBorder: '#30363D',
+            themeCard: '#161B22',
+            colorIn: '#3FB950',
+            colorOut: '#58A6FF',
+            colorTrans: '#D29922',
+            colorNet: '#BC8CFF',
+            colorClaim: '#F78166',
+            colorOutflow: '#E05C8A'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0D1117;
+      overflow-x: hidden;
+    }
+    .custom-card {
+      background-color: #161B22;
+      border: 1px solid #30363D;
+      border-radius: 12px;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(13, 17, 23, 0.5);
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(48, 54, 61, 0.8);
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(139, 148, 158, 0.5);
+    }
+  </style>
+</head>
+<body class="min-h-full flex flex-col overflow-y-auto">
+
+  <!-- Header Banner -->
+  <header class="border-b border-[#30363D] bg-[#161B22]/80 backdrop-blur sticky top-0 z-50 py-4 px-6">
+    <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="h-10 w-10 rounded-lg bg-[#30363D] flex items-center justify-center border border-[#8B949E]/30">
+          <svg class="h-6 w-6 text-[#58A6FF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-[#F0F6FC]">Warehouse Inventory Movement</h1>
+          <p class="text-xs text-[#8B949E] uppercase tracking-wider font-medium">Operations Dashboard &bull; Live Metabase Integration</p>
+        </div>
+      </div>
+
+      <!-- Sync Status controls -->
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <!-- Unaccounted Item sheet: open + download -->
+        <div class="flex items-center rounded-lg border border-[#39C5CF]/30 bg-[#39C5CF]/5 overflow-hidden" title="Unaccounted Item - YTD (Google Sheet)">
+          <span class="px-3 py-1.5 text-[11px] font-semibold text-[#39C5CF] uppercase tracking-wider border-r border-[#39C5CF]/25 hidden sm:inline">Unaccounted Sheet</span>
+          <a id="sheetOpenLink" href="#" target="_blank" rel="noopener" class="px-3 py-1.5 text-xs font-semibold text-[#C9D1D9] hover:bg-[#30363D] transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+            Open
+          </a>
+          <a id="sheetDownloadLink" href="#" class="px-3 py-1.5 text-xs font-semibold text-[#C9D1D9] hover:bg-[#30363D] transition flex items-center gap-1.5 border-l border-[#39C5CF]/25">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+            </svg>
+            Download
+          </a>
+        </div>
+
+        <span id="dataStatus" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/25">
+          <span class="w-2 h-2 mr-2 rounded-full bg-amber-400 animate-pulse"></span>
+          Initializing...
+        </span>
+        <button onclick="loadData()" class="px-3 py-1.5 rounded-lg bg-[#21262D] hover:bg-[#30363D] border border-[#30363D] text-xs font-semibold text-[#C9D1D9] transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17" />
+          </svg>
+          Sync Live
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. KPI Stats Row -->
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+      <!-- Total Stock IN -->
+      <div class="custom-card p-5 border-l-4 border-l-[#3FB950] relative overflow-hidden group hover:border-[#3FB950]/55 transition duration-300">
+        <p class="text-xs font-bold text-[#8B949E] uppercase tracking-wider">Total Stock IN</p>
+        <p id="kpiStockIn" class="text-3xl xl:text-2xl font-extrabold text-[#3FB950] mt-2">0</p>
+        <p class="text-[10px] text-[#8B949E] mt-1.5">Units received</p>
+      </div>
+
+      <!-- Total Sales (OUT) -->
+      <div class="custom-card p-5 border-l-4 border-l-[#58A6FF] relative overflow-hidden group hover:border-[#58A6FF]/55 transition duration-300">
+        <p class="text-xs font-bold text-[#8B949E] uppercase tracking-wider">Total Sales (OUT)</p>
+        <p id="kpiSales" class="text-3xl xl:text-2xl font-extrabold text-[#58A6FF] mt-2">0</p>
+        <p class="text-[10px] text-[#8B949E] mt-1.5">Units shipped to customers</p>
+      </div>
+
+      <!-- Transferred to Vendors -->
+      <div class="custom-card p-5 border-l-4 border-l-[#D29922] relative overflow-hidden group hover:border-[#D29922]/55 transition duration-300">
+        <p class="text-xs font-bold text-[#8B949E] uppercase tracking-wider">Transferred to Vendors</p>
+        <p id="kpiTransfers" class="text-3xl xl:text-2xl font-extrabold text-[#D29922] mt-2">0</p>
+        <p class="text-[10px] text-[#8B949E] mt-1.5">Items sent back to suppliers</p>
+      </div>
+
+      <!-- Net Inventory Change -->
+      <div class="custom-card p-5 border-l-4 border-l-[#BC8CFF] relative overflow-hidden group hover:border-[#BC8CFF]/55 transition duration-300">
+        <p class="text-xs font-bold text-[#8B949E] uppercase tracking-wider">Net Inventory Change</p>
+        <p id="kpiNet" class="text-3xl xl:text-2xl font-extrabold text-[#BC8CFF] mt-2">0</p>
+        <p class="text-[10px] text-[#8B949E] mt-1.5 font-mono">Formula: Stock IN &minus; Sales &minus; Transfers = Net</p>
+      </div>
+
+      <!-- Total Claim Value -->
+      <div class="custom-card p-5 border-l-4 border-l-[#F78166] relative overflow-hidden group hover:border-[#F78166]/55 transition duration-300">
+        <p class="text-xs font-bold text-[#8B949E] uppercase tracking-wider">Total Claim Value</p>
+        <p id="kpiClaims" class="text-3xl xl:text-2xl font-extrabold text-[#F78166] mt-2">$0.00</p>
+        <p class="text-[10px] text-[#8B949E] mt-1.5">Total supplier cost return</p>
+      </div>
+
+      <!-- Unaccounted Item (from Google Sheet) -->
+      <div class="custom-card p-5 border-l-4 border-l-[#39C5CF] relative overflow-hidden group hover:border-[#39C5CF]/55 transition duration-300">
+        <p class="text-xs font-bold text-[#8B949E] uppercase tracking-wider">Unaccounted Item</p>
+        <p id="kpiUnaccounted" class="text-3xl xl:text-2xl font-extrabold text-[#39C5CF] mt-2">&ndash;</p>
+        <p class="text-sm font-bold text-[#F0F6FC] mt-1"><span id="kpiUnaccountedValue">&ndash;</span> <span class="text-[10px] font-medium text-[#8B949E]">item value</span></p>
+        <p id="kpiUnaccountedSub" class="text-[10px] text-[#8B949E] mt-1.5">Loading sheet...</p>
+      </div>
+    </div>
+
+    <!-- 2. Zoho WMS: Pending Outgoing + Ageing Unshipped -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Pending Outgoing -->
+      <div class="custom-card p-6 border-l-4 border-l-[#E3B341] flex flex-col">
+        <div class="flex items-start justify-between border-b border-[#30363D] pb-3 mb-4 gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-[#F0F6FC]">Pending Outgoing</h2>
+            <p class="text-xs text-[#8B949E]">Live from Zoho WMS &bull; <span id="zohoDept">VVI_FBM</span></p>
+          </div>
+          <div class="flex flex-col items-end gap-2">
+            <a id="zohoDownloadLink" href="/.netlify/functions/get-zoho?format=csv" download
+               title="Download all pending outgoing orders (VVI_FBM) from Zoho as a CSV file"
+               class="px-3 py-1.5 text-xs font-semibold text-[#C9D1D9] bg-[#E3B341]/10 hover:bg-[#30363D] border border-[#E3B341]/30 rounded-md transition flex items-center gap-1.5 whitespace-nowrap">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+              </svg>
+              Download Zoho Data
+            </a>
+            <span id="zohoStatus" class="text-[10px] text-[#8B949E] whitespace-nowrap">Loading...</span>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-6 flex-1">
+          <div>
+            <p id="zohoTotal" class="text-5xl font-extrabold text-[#E3B341] leading-none">&ndash;</p>
+            <p class="text-[11px] text-[#8B949E] mt-2">Outgoing IDs pending</p>
+          </div>
+          <div class="grid grid-cols-3 gap-3 flex-1">
+            <div class="rounded-lg bg-[#0D1117] border border-[#30363D] p-4">
+              <p class="text-[11px] font-bold text-[#8B949E] uppercase tracking-wider">New Order</p>
+              <p id="zohoNewOrder" class="text-3xl font-extrabold text-[#58A6FF] mt-1">&ndash;</p>
+            </div>
+            <div class="rounded-lg bg-[#0D1117] border border-[#30363D] p-4">
+              <p class="text-[11px] font-bold text-[#8B949E] uppercase tracking-wider">Ship Back</p>
+              <p id="zohoShipBack" class="text-3xl font-extrabold text-[#D29922] mt-1">&ndash;</p>
+            </div>
+            <div class="rounded-lg bg-[#0D1117] border border-[#30363D] p-4">
+              <p class="text-[11px] font-bold text-[#8B949E] uppercase tracking-wider">Others</p>
+              <p id="zohoOthers" class="text-3xl font-extrabold text-[#BC8CFF] mt-1">&ndash;</p>
+            </div>
+          </div>
+        </div>
+        <p id="zohoOther" class="text-[10px] text-[#8B949E] mt-3"></p>
+      </div>
+
+      <!-- Ageing Unshipped -->
+      <div class="custom-card p-6 flex flex-col">
+        <div class="border-b border-[#30363D] pb-3 mb-4">
+          <h2 class="text-lg font-bold text-[#F0F6FC]">Ageing Unshipped</h2>
+          <p class="text-xs text-[#8B949E]">Pending outgoing orders by days since Requested Date</p>
+        </div>
+        <div id="zohoAgeingBody" class="flex-1 flex flex-col justify-between gap-2.5">
+          <p class="text-xs text-[#8B949E] italic">Loading...</p>
+        </div>
+        <p class="text-[10px] text-[#8B949E] mt-3 pt-3 border-t border-[#30363D]">Each order is counted in exactly one range, so the ranges add up to the Pending Outgoing total. Orders requested today are included in 1 to 3 days.</p>
+      </div>
+    </div>
+
+    <!-- 3. Ageing Range of Unaccounted Item (full width) -->
+    <div class="custom-card p-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[#30363D] pb-3 mb-4 gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-[#F0F6FC]">Ageing Range of Unaccounted Item</h2>
+          <p class="text-xs text-[#8B949E]">Unaccounted SKUs by days since delivery (YTD)</p>
+        </div>
+        <p id="ageingFoot" class="text-[10px] text-[#8B949E]"></p>
+      </div>
+      <div id="ageingBody" class="grid grid-cols-2 lg:grid-cols-4 gap-6">
+        <p class="text-xs text-[#8B949E] italic">Loading sheet...</p>
+      </div>
+    </div>
+
+    <!-- 4. Stock IN vs Stock OUT + Transfers Combined Workflow (full width) -->
+    <div class="custom-card p-6">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-[#30363D] pb-3 mb-4 gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-[#F0F6FC]">Stock IN vs Stock OUT + Transfers Combined Workflow</h2>
+          <p class="text-xs text-[#8B949E]">Weekly units received vs. sales and vendor transfers (stacked), with cumulative inventory change</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[#3FB950]"></span> Stock IN</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[#58A6FF]"></span> Sales (OUT)</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[#D29922]"></span> Vendor Transfers</span>
+          <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 border-t border-[#BC8CFF]"></span> Cumulative Net</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 mb-2">
+        <button id="heroPrev" onclick="shiftHeroWindow(-1)" class="w-7 h-7 rounded-md bg-[#21262D] hover:bg-[#30363D] border border-[#30363D] text-[#C9D1D9] flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed" title="Earlier weeks">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <span id="heroRange" class="text-[11px] text-[#8B949E] min-w-[110px] text-center"></span>
+        <button id="heroNext" onclick="shiftHeroWindow(1)" class="w-7 h-7 rounded-md bg-[#21262D] hover:bg-[#30363D] border border-[#30363D] text-[#C9D1D9] flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed" title="Later weeks">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+      <div class="relative w-full h-[320px]">
+        <canvas id="heroChart"></canvas>
+      </div>
+    </div>
+
+    <!-- 4. Week-by-Week Table -->
+    <div class="custom-card overflow-hidden">
+      <div class="p-6 border-b border-[#30363D]">
+        <h2 class="text-lg font-bold text-[#F0F6FC]">Week-by-Week Performance Table</h2>
+        <p class="text-xs text-[#8B949E]">Historical breakdown of inventory movement metrics (Excluding current incomplete week)</p>
+      </div>
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="min-w-full divide-y divide-[#30363D] text-left text-sm">
+          <thead class="bg-[#161B22] text-[#8B949E] text-xs font-semibold uppercase tracking-wider">
+            <tr>
+              <th class="px-6 py-3.5">Week</th>
+              <th class="px-6 py-3.5">Period (Sun - Sat)</th>
+              <th class="px-6 py-3.5 text-right">Stock IN</th>
+              <th class="px-6 py-3.5 text-right">Sales (OUT)</th>
+              <th class="px-6 py-3.5 text-right">Vendor Transfers</th>
+              <th class="px-6 py-3.5 text-right">Combined Outflow</th>
+              <th class="px-6 py-3.5 text-right">Net Delta</th>
+              <th class="px-6 py-3.5 text-center">IN vs Outflow Ratio</th>
+            </tr>
+          </thead>
+          <tbody id="weekTableBody" class="divide-y divide-[#30363D]/60 text-[#C9D1D9]">
+            <!-- Injected by JavaScript -->
+          </tbody>
+          <tfoot id="weekTableFooter" class="bg-[#161B22]/50 font-bold border-t-2 border-t-[#30363D] text-[#F0F6FC]">
+            <!-- Injected by JavaScript -->
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- 5. Vendor Claim Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Horizontal Bar Chart -->
+      <div class="custom-card p-6 lg:col-span-1 flex flex-col">
+        <h3 class="text-sm font-bold text-[#F0F6FC] border-b border-[#30363D] pb-3 mb-4">Top 15 Vendors by Claim Amount</h3>
+        <div class="relative w-full h-[340px] flex-1">
+          <canvas id="chartVendorClaim"></canvas>
+        </div>
+      </div>
+
+      <!-- Detail Table -->
+      <div class="custom-card overflow-hidden lg:col-span-2 flex flex-col">
+        <div class="p-6 border-b border-[#30363D]">
+          <h3 class="text-sm font-bold text-[#F0F6FC]">Vendor Return Claims Detail Table</h3>
+          <p class="text-xs text-[#8B949E]">Top 25 vendor prefixes by transferred item count</p>
+        </div>
+        <div class="overflow-x-auto custom-scrollbar flex-1">
+          <table class="min-w-full divide-y divide-[#30363D] text-left text-sm">
+            <thead class="bg-[#161B22] text-[#8B949E] text-xs font-semibold uppercase tracking-wider">
+              <tr>
+                <th class="px-6 py-3.5">Vendor Prefix</th>
+                <th class="px-6 py-3.5 text-right">Items Transferred</th>
+                <th class="px-6 py-3.5 text-right">Claim Amount</th>
+                <th class="px-6 py-3.5 text-right">Avg per Item</th>
+                <th class="px-6 py-3.5 text-left pl-10">Claim Share %</th>
+              </tr>
+            </thead>
+            <tbody id="vendorTableBody" class="divide-y divide-[#30363D]/60 text-[#C9D1D9]">
+              <!-- Injected by JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-[#30363D] bg-[#161B22] py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 text-center">
+      <p class="text-xs text-[#8B949E]">&copy; 2026 Ergode Warehouse Operations Dashboard. All data processed securely via Metabase API.</p>
+    </div>
+  </footer>
+
+  <!-- Chart & Page Logic -->
+  <script>
+    let dashboardData = {};
+    let activeCharts = {};
+
+    // In MySQL default week() function (Mode 0), week starts on Sunday.
+    // Week 1 is the first week with a Sunday in the year. Week 0 is Jan 1 - Jan 3.
+    function getMySQLWeek(date) {
+      const tempDate = new Date(date.getTime());
+      const year = tempDate.getFullYear();
+      let firstSunday = new Date(year, 0, 1);
+      while (firstSunday.getDay() !== 0) {
+        firstSunday.setDate(firstSunday.getDate() + 1);
+      }
+      if (tempDate < firstSunday) {
+        return 0;
+      }
+      const diffTime = tempDate.getTime() - firstSunday.getTime();
+      const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+      return Math.floor(diffDays / 7) + 1;
+    }
+
+    // Wrap-around year heuristics to automatically assign correct year to weeks
+    function getYearForWeek(weekNum) {
+      const today = new Date();
+      const currentYear = today.getFullYear();
+      const currentWeek = getMySQLWeek(today);
+      if (weekNum > currentWeek + 5) {
+        return currentYear - 1; // Belongs to previous year
+      }
+      return currentYear; // Belongs to current year
+    }
+
+    // Compute period date range Sunday to Saturday for a week number and year
+    function getWeekRangeString(weekNum, year) {
+      let firstSunday = new Date(year, 0, 1);
+      while (firstSunday.getDay() !== 0) {
+        firstSunday.setDate(firstSunday.getDate() + 1);
+      }
+      if (weekNum === 0) {
+        const end = new Date(firstSunday.getTime() - 24 * 60 * 60 * 1000);
+        const options = { month: 'short', day: 'numeric' };
+        return `Jan 1 - ${end.toLocaleDateString('en-US', options)}`;
+      }
+      const startDate = new Date(firstSunday.getTime() + (weekNum - 1) * 7 * 24 * 60 * 60 * 1000);
+      const endDate = new Date(startDate.getTime() + 6 * 24 * 60 * 60 * 1000);
+      const options = { month: 'short', day: 'numeric' };
+
+      // If start and end are in different years, show years as well
+      if (startDate.getFullYear() !== endDate.getFullYear()) {
+        return `${startDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} - ${endDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+      }
+      return `${startDate.toLocaleDateString('en-US', options)} - ${endDate.toLocaleDateString('en-US', options)}`;
+    }
+
+    // Standard mock data to use if no file is uploaded or serverless fails
+    function getHardcodedMockData() {
+      return {
+        "stock_in": [
+          {"week": 23, "received_qty": 59.0}, {"week": 22, "received_qty": 97.0}, {"week": 21, "received_qty": 9.0},
+          {"week": 20, "received_qty": 72.0}, {"week": 19, "received_qty": 47.0}, {"week": 18, "received_qty": 72.0},
+          {"week": 17, "received_qty": 116.0}, {"week": 16, "received_qty": 115.0}, {"week": 15, "received_qty": 101.0},
+          {"week": 14, "received_qty": 50.0}, {"week": 13, "received_qty": 130.0}
+        ],
+        "sales": [
+          {"week": 24, "sales_qty": 8}, {"week": 23, "sales_qty": 68}, {"week": 22, "sales_qty": 62},
+          {"week": 21, "sales_qty": 53}, {"week": 20, "sales_qty": 60}, {"week": 19, "sales_qty": 87},
+          {"week": 18, "sales_qty": 64}, {"week": 17, "sales_qty": 44}, {"week": 16, "sales_qty": 63},
+          {"week": 15, "sales_qty": 39}, {"week": 14, "sales_qty": 59}, {"week": 13, "sales_qty": 31}
+        ],
+        "transfers": [
+          {"week": 24, "transfer_count": 9}, {"week": 23, "transfer_count": 17}, {"week": 22, "transfer_count": 22},
+          {"week": 21, "transfer_count": 19}, {"week": 20, "transfer_count": 13}, {"week": 19, "transfer_count": 29},
+          {"week": 18, "transfer_count": 22}, {"week": 17, "transfer_count": 31}, {"week": 16, "transfer_count": 49},
+          {"week": 15, "transfer_count": 39}, {"week": 14, "transfer_count": 30}, {"week": 13, "transfer_count": 40}
+        ],
+        "claims": [
+          {"Vendor_Prefix": "MEYE", "transfer_count": 48, "claim_amount": 12174.10},
+          {"Vendor_Prefix": "ROCO", "transfer_count": 27, "claim_amount": 4216.14},
+          {"Vendor_Prefix": "KNGB", "transfer_count": 14, "claim_amount": 2497.22},
+          {"Vendor_Prefix": "APSA", "transfer_count": 13, "claim_amount": 1455.72},
+          {"Vendor_Prefix": "OEWH", "transfer_count": 12, "claim_amount": 2366.00},
+          {"Vendor_Prefix": "EMRY", "transfer_count": 10, "claim_amount": 407.82},
+          {"Vendor_Prefix": "GIFT", "transfer_count": 9, "claim_amount": 292.50},
+          {"Vendor_Prefix": "WHOU", "transfer_count": 9, "claim_amount": 91.68},
+          {"Vendor_Prefix": "VICK", "transfer_count": 8, "claim_amount": 257.08},
+          {"Vendor_Prefix": "CEDT", "transfer_count": 8, "claim_amount": 483.44},
+          {"Vendor_Prefix": "YANC", "transfer_count": 6, "claim_amount": 403.86},
+          {"Vendor_Prefix": "CFRP", "transfer_count": 6, "claim_amount": 300.70},
+          {"Vendor_Prefix": "3DUA", "transfer_count": 6, "claim_amount": 426.69},
+          {"Vendor_Prefix": "MUSP", "transfer_count": 5, "claim_amount": 499.67},
+          {"Vendor_Prefix": "CWRE", "transfer_count": 5, "claim_amount": 959.27},
+          {"Vendor_Prefix": "BJPI", "transfer_count": 5, "claim_amount": 255.00},
+          {"Vendor_Prefix": "TOPD", "transfer_count": 4, "claim_amount": 203.19},
+          {"Vendor_Prefix": "XMTE", "transfer_count": 4, "claim_amount": 334.52},
+          {"Vendor_Prefix": "DRUM", "transfer_count": 4, "claim_amount": 175.96},
+          {"Vendor_Prefix": "MOSD", "transfer_count": 4, "claim_amount": 1120.96},
+          {"Vendor_Prefix": "RDIC", "transfer_count": 4, "claim_amount": 223.00}
+        ]
+      };
+    }
+
+    // ================================================================
+    //  UNACCOUNTED ITEM - YTD  (Google Sheet integration)
+    //  The sheet is read straight from Google on every page load and on
+    //  "Sync Live", so the team's daily/weekly edits show up automatically.
+    //  Requirement: the sheet must be shared as "Anyone with the link: Viewer".
+    // ================================================================
+    const SHEET_ID  = '1uqQ2PrTUmTE1Z4bLQEujYE7X4TTvQyntQcsU8ASdv68';
+    const SHEET_GID = '0';
+    const SHEET_LINKS = {
+      open:     `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit#gid=${SHEET_GID}`,
+      download: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=xlsx`,
+      csv:      `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${SHEET_GID}`,
+      gviz:     `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SHEET_GID}`
+    };
+
+    // Ageing buckets (days). Exactly 60 days falls in the last bucket.
+    const AGEING_BUCKETS = [
+      { label: '0 – 10 Days',   test: d => d <= 10,           color: '#3FB950' },
+      { label: '11 – 30 Days',  test: d => d > 10 && d <= 30, color: '#D29922' },
+      { label: '31 – 59 Days',  test: d => d > 30 && d < 60,  color: '#F78166' },
+      { label: '60+ Days',           test: d => d >= 60,           color: '#F85149' }
+    ];
+
+    document.getElementById('sheetOpenLink').href = SHEET_LINKS.open;
+    document.getElementById('sheetDownloadLink').href = SHEET_LINKS.download;
+
+    // Minimal RFC-4180 CSV parser (handles quoted values such as "$1,227.50")
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], field = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { field += '"'; i++; }
+            else inQuotes = false;
+          } else field += ch;
+        } else if (ch === '"') inQuotes = true;
+        else if (ch === ',') { row.push(field); field = ''; }
+        else if (ch === '\n' || ch === '\r') {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
+          row.push(field); rows.push(row); row = []; field = '';
+        } else field += ch;
+      }
+      if (field !== '' || row.length) { row.push(field); rows.push(row); }
+      return rows.filter(r => r.some(v => String(v).trim() !== ''));
+    }
+
+    function parseSheetDate(v) {
+      const s = String(v || '').trim();
+      if (!s) return null;
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+      m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); // M/D/YYYY
+      if (m) return new Date(+m[3], +m[1] - 1, +m[2]);
+      const d = new Date(s);
+      return isNaN(d) ? null : d;
+    }
+
+    function parseNumber(v) {
+      const n = parseFloat(String(v || '').replace(/[$,\s]/g, ''));
+      return isNaN(n) ? 0 : n;
+    }
+
+    function summariseSheet(csvText) {
+      const rows = parseCSV(csvText);
+      if (rows.length < 2) throw new Error('Sheet returned no rows');
+      const header = rows[0].map(h => String(h).trim().toLowerCase());
+      const col = name => header.indexOf(name);
+      const iQty = col('qty'), iAge = col('ageing'), iDate = col('date of delivery'),
+            iSku = col('sku'), iVal = col('item value');
+      if (iQty < 0) throw new Error('QTY column not found');
+
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const year = today.getFullYear();
+      const buckets = AGEING_BUCKETS.map(b => ({ ...b, skus: 0, units: 0 }));
+      let totalQty = 0, totalSkus = 0, totalValue = 0;
+
+      rows.slice(1).forEach(r => {
+        const sku = iSku >= 0 ? String(r[iSku] || '').trim() : 'x';
+        const qty = parseNumber(r[iQty]);
+        if (!sku && !qty) return;                         // blank line
+        const delivered = iDate >= 0 ? parseSheetDate(r[iDate]) : null;
+        if (delivered && delivered.getFullYear() !== year) return; // YTD only
+
+        totalQty += qty;
+        totalSkus += 1;
+        if (iVal >= 0) totalValue += parseNumber(r[iVal]);
+
+        let age = iAge >= 0 ? parseFloat(String(r[iAge]).trim()) : NaN;
+        if (isNaN(age) && delivered) age = Math.round((today - delivered) / 86400000);
+        if (isNaN(age)) return;
+        const b = buckets.find(x => x.test(age));
+        if (b) { b.skus += 1; b.units += qty; }
+      });
+
+      return { totalQty, totalSkus, totalValue, buckets, syncedAt: new Date().toISOString() };
+    }
+
+    async function fetchSheetCSV() {
+      const bust = 't=' + Date.now();
+      for (const url of [SHEET_LINKS.csv, SHEET_LINKS.gviz]) {
+        try {
+          const res = await fetch(url + '&' + bust, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const text = await res.text();
+          if (/^\s*<!DOCTYPE|<html/i.test(text)) throw new Error('Sheet is not shared publicly');
+          return text;
+        } catch (e) {
+          console.warn('Sheet fetch failed via', url, e.message);
+        }
+      }
+      throw new Error('Could not read the Google Sheet');
+    }
+
+    async function loadSheetData() {
+      const sub = document.getElementById('kpiUnaccountedSub');
+      sub.textContent = 'Syncing sheet...';
+      let summary, source = 'live';
+      try {
+        summary = summariseSheet(await fetchSheetCSV());
+        localStorage.setItem('ergode_unaccounted_summary', JSON.stringify(summary));
+      } catch (err) {
+        console.warn('Unaccounted sheet sync failed:', err.message);
+        const cached = localStorage.getItem('ergode_unaccounted_summary');
+        if (cached) {
+          try { summary = JSON.parse(cached); source = 'cache'; } catch (e) {}
+        }
+      }
+      renderUnaccounted(summary, source);
+    }
+
+    function renderUnaccounted(summary, source) {
+      const kpi = document.getElementById('kpiUnaccounted');
+      const sub = document.getElementById('kpiUnaccountedSub');
+      const body = document.getElementById('ageingBody');
+      const foot = document.getElementById('ageingFoot');
+
+      const valEl = document.getElementById('kpiUnaccountedValue');
+      if (!summary) {
+        kpi.textContent = '–';
+        valEl.textContent = '–';
+        sub.textContent = 'Sheet unavailable';
+        body.innerHTML = `<p class="text-xs text-[#F78166]">Couldn't read the Unaccounted Item sheet. Make sure it is shared as "Anyone with the link can view", then press Sync Live.</p>`;
+        foot.textContent = '';
+        return;
+      }
+
+      kpi.textContent = summary.totalQty.toLocaleString();
+      valEl.textContent = '$' + Number(summary.totalValue || 0).toLocaleString(undefined, {
+        minimumFractionDigits: 2, maximumFractionDigits: 2
+      });
+      sub.textContent = `Units (QTY) YTD • ${summary.totalSkus.toLocaleString()} SKU lines`;
+
+      const maxSkus = Math.max(1, ...summary.buckets.map(b => b.skus));
+      body.innerHTML = summary.buckets.map(b => {
+        const pct = summary.totalSkus > 0 ? (b.skus / summary.totalSkus) * 100 : 0;
+        return `
+          <div>
+            <div class="flex items-baseline justify-between">
+              <span class="text-xs font-semibold text-[#C9D1D9] flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-sm" style="background:${b.color}"></span>${b.label}
+              </span>
+              <span class="text-2xl font-extrabold" style="color:${b.color}">${b.skus.toLocaleString()}</span>
+            </div>
+            <div class="w-full bg-[#0D1117] rounded-full h-1.5 overflow-hidden border border-[#30363D] mt-1.5">
+              <div class="h-full" style="width:${(b.skus / maxSkus) * 100}%; background:${b.color}"></div>
+            </div>
+            <p class="text-[10px] text-[#8B949E] mt-1">${pct.toFixed(1)}% of SKUs &bull; ${b.units.toLocaleString()} units</p>
+          </div>`;
+      }).join('');
+
+      const when = new Date(summary.syncedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      foot.innerHTML = `Total: <span class="font-semibold text-[#C9D1D9]">${summary.totalSkus.toLocaleString()} SKUs</span> &bull; ` +
+        (source === 'cache' ? `<span class="text-[#BC8CFF]">cached ${when}</span>` : `synced ${when}`);
+    }
+
+    // ================================================================
+    //  ZOHO WMS - Pending Outgoings (via /.netlify/functions/get-zoho)
+    // ================================================================
+    const ZOHO_AGEING_COLORS = ['#3FB950', '#D29922', '#F78166', '#F85149', '#DA3633'];
+
+    async function loadZohoData() {
+      const status = document.getElementById('zohoStatus');
+      status.textContent = 'Syncing...';
+      let data = null, source = 'live';
+      try {
+        const res = await fetch('/.netlify/functions/get-zoho', { cache: 'no-store' });
+        const json = await res.json();
+        if (!res.ok || json.error) throw new Error(json.error || ('HTTP ' + res.status));
+        data = json;
+        try { localStorage.setItem('ergode_zoho_summary', JSON.stringify(data)); } catch (e) {}
+      } catch (err) {
+        console.warn('Zoho sync failed:', err.message);
+        try {
+          const cached = localStorage.getItem('ergode_zoho_summary');
+          if (cached) { data = JSON.parse(cached); source = 'cache'; }
+        } catch (e) {}
+      }
+      renderZoho(data, source);
+    }
+
+    function renderZoho(data, source) {
+      const status = document.getElementById('zohoStatus');
+      const body = document.getElementById('zohoAgeingBody');
+      const set = (id, v) => document.getElementById(id).textContent = v;
+
+      if (!data) {
+        ['zohoTotal', 'zohoNewOrder', 'zohoShipBack', 'zohoOthers'].forEach(id => set(id, '–'));
+        status.innerHTML = '<span class="text-[#F78166]">Zoho unavailable</span>';
+        body.innerHTML = `<p class="text-xs text-[#F78166]">Couldn't reach Zoho WMS. Press Sync Live to retry.</p>`;
+        return;
+      }
+
+      set('zohoDept', data.department || 'VVI_FBM');
+      set('zohoTotal', Number(data.total || 0).toLocaleString());
+      set('zohoNewOrder', Number(data.newOrder || 0).toLocaleString());
+      set('zohoShipBack', Number(data.shipBack || 0).toLocaleString());
+      const othersCount = data.others != null ? Number(data.others)
+        : Math.max(0, Number(data.total || 0) - Number(data.newOrder || 0) - Number(data.shipBack || 0));
+      set('zohoOthers', othersCount.toLocaleString());
+
+      const other = Object.entries(data.byType || {})
+        .filter(([k]) => !/^(new\s*order|ship\s*back)$/i.test(k.trim()));
+      document.getElementById('zohoOther').textContent = other.length
+        ? 'Others include: ' + other.map(([k, v]) => `${k} ${v}`).join(' • ') : '';
+
+      const when = new Date(data.asOf).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      status.innerHTML = source === 'cache'
+        ? `<span class="text-[#BC8CFF]">cached ${when}</span>` : `synced ${when}`;
+
+      const total = Math.max(1, Number(data.total || 0));
+      body.innerHTML = (data.ageing || []).map((a, i) => {
+        const c = ZOHO_AGEING_COLORS[i] || '#8B949E';
+        return `
+          <div class="flex items-center gap-3">
+            <span class="w-36 text-xs font-semibold text-[#C9D1D9] flex items-center gap-2 shrink-0">
+              <span class="w-2.5 h-2.5 rounded-sm" style="background:${c}"></span>${a.label}
+            </span>
+            <div class="flex-1 bg-[#0D1117] rounded-full h-1.5 overflow-hidden border border-[#30363D]">
+              <div class="h-full" style="width:${(a.count / total) * 100}%; background:${c}"></div>
+            </div>
+            <span class="w-10 text-right text-xl font-extrabold" style="color:${c}">${Number(a.count).toLocaleString()}</span>
+          </div>`;
+      }).join('');
+    }
+
+    function updateStatusMessage(text, classes) {
+      const dataStatus = document.getElementById('dataStatus');
+      dataStatus.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${classes}`;
+
+      const dotColor = classes.includes('emerald') ? 'bg-[#3FB950]' :
+                       classes.includes('sky') ? 'bg-[#58A6FF]' :
+                       classes.includes('amber') ? 'bg-[#D29922]' : 'bg-[#F78166]';
+
+      dataStatus.innerHTML = `
+        <span class="w-2 h-2 mr-2 rounded-full ${dotColor} ${dotColor !== 'bg-[#3FB950]' ? '' : 'animate-pulse'}"></span>
+        ${text}
+      `;
+    }
+
+    function showLoadingState(isLoading) {
+      const dataStatus = document.getElementById('dataStatus');
+      if (isLoading) {
+        updateStatusMessage('Querying Metabase...', 'bg-amber-500/10 text-amber-400 border border-amber-500/25');
+      }
+    }
+
+    async function loadData() {
+      // Google Sheet loads independently so a Metabase delay never blocks it
+      loadSheetData();
+      loadZohoData();
+
+      showLoadingState(true);
+
+      // Clear charts to prevent layout jumps
+      destroyCharts();
+
+      try {
+        // Attempt to fetch from the serverless Netlify function
+        const res = await fetch('/.netlify/functions/get-data');
+        if (!res.ok) throw new Error(`HTTP Error Status ${res.status}`);
+
+        const data = await res.json();
+
+        if (data.stock_in && data.sales && data.transfers && data.claims) {
+          dashboardData = data;
+          localStorage.setItem('ergode_dashboard_data', JSON.stringify(data));
+          updateStatusMessage('Live Metabase Sync Active', 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20');
+          refreshUI();
+          return;
+        }
+        throw new Error("Invalid schema structure returned");
+      } catch (err) {
+        console.warn("Netlify Function sync failed, attempting static file fallback:", err.message);
+
+        try {
+          const res = await fetch('data.json');
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+
+          if (data.stock_in && data.sales && data.transfers && data.claims) {
+            dashboardData = data;
+            updateStatusMessage('Using data.json Fallback', 'bg-sky-500/10 text-sky-400 border border-sky-500/20');
+            refreshUI();
+            return;
+          }
+          throw new Error("Invalid schema structure in local JSON");
+        } catch (jsonErr) {
+          console.warn("data.json fallback failed, trying localStorage:", jsonErr.message);
+
+          const cached = localStorage.getItem('ergode_dashboard_data');
+          if (cached) {
+            try {
+              dashboardData = JSON.parse(cached);
+              updateStatusMessage('Using Browser Cache', 'bg-[#BC8CFF]/10 text-[#BC8CFF] border border-[#BC8CFF]/20');
+              refreshUI();
+              return;
+            } catch (pErr) {
+              console.error("Local storage corruption:", pErr);
+            }
+          }
+
+          // Ultimate fallback to mock data
+          dashboardData = getHardcodedMockData();
+          updateStatusMessage('Using Sample Mock Data', 'bg-rose-500/10 text-rose-400 border border-rose-500/25');
+          refreshUI();
+        }
+      }
+    }
+
+    function destroyCharts() {
+      Object.keys(activeCharts).forEach(key => {
+        if (activeCharts[key]) {
+          activeCharts[key].destroy();
+          activeCharts[key] = null;
+        }
+      });
+    }
+
+    function refreshUI() {
+      // Exclude incomplete current week
+      const today = new Date();
+      const currentYear = today.getFullYear();
+      const currentWeekNum = getMySQLWeek(today);
+
+      const isCompleteWeek = (item) => {
+        const itemWeek = Number(item.week);
+        const itemYear = getYearForWeek(itemWeek);
+
+        if (itemYear > currentYear) return false;
+        if (itemYear === currentYear && itemWeek >= currentWeekNum) return false;
+        return true;
+      };
+
+      const filteredStockIn = (dashboardData.stock_in || []).filter(isCompleteWeek);
+      const filteredSales = (dashboardData.sales || []).filter(isCompleteWeek);
+      const filteredTransfers = (dashboardData.transfers || []).filter(isCompleteWeek);
+      const claims = dashboardData.claims || [];
+
+      // Calculate totals
+      let totalStockIn = 0;
+      let totalSales = 0;
+      let totalTransfers = 0;
+      let totalClaims = 0;
+
+      filteredStockIn.forEach(r => totalStockIn += Number(r.received_qty || 0));
+      filteredSales.forEach(r => totalSales += Number(r.sales_qty || 0));
+      filteredTransfers.forEach(r => totalTransfers += Number(r.transfer_count || 0));
+      claims.forEach(r => totalClaims += Number(r.claim_amount || 0));
+
+      const netChange = totalStockIn - totalSales - totalTransfers;
+
+      // Update KPI text values
+      document.getElementById('kpiStockIn').textContent = totalStockIn.toLocaleString();
+      document.getElementById('kpiSales').textContent = totalSales.toLocaleString();
+      document.getElementById('kpiTransfers').textContent = totalTransfers.toLocaleString();
+
+      // Net change formatting (+/- sign)
+      const netKpi = document.getElementById('kpiNet');
+      netKpi.textContent = (netChange >= 0 ? '+' : '') + netChange.toLocaleString();
+
+      document.getElementById('kpiClaims').textContent = '$' + totalClaims.toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+      // Build tables
+      buildPerformanceTable(filteredStockIn, filteredSales, filteredTransfers);
+      buildVendorTable(claims);
+
+      // Build charts
+      buildCharts(filteredStockIn, filteredSales, filteredTransfers, claims);
+    }
+
+    function buildPerformanceTable(stockIn, sales, transfers) {
+      const tableBody = document.getElementById('weekTableBody');
+      const tableFooter = document.getElementById('weekTableFooter');
+      tableBody.innerHTML = '';
+      tableFooter.innerHTML = '';
+
+      // Collect all unique week numbers
+      const weekSet = new Set();
+      stockIn.forEach(r => weekSet.add(Number(r.week)));
+      sales.forEach(r => weekSet.add(Number(r.week)));
+      transfers.forEach(r => weekSet.add(Number(r.week)));
+
+      const sortedWeeks = Array.from(weekSet).sort((a, b) => b - a); // Descending (newest first)
+
+      if (sortedWeeks.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="8" class="px-6 py-8 text-center text-[#8B949E] italic">No completed weeks data available.</td></tr>`;
+        return;
+      }
+
+      // Maps
+      const stockInMap = {};
+      const salesMap = {};
+      const transfersMap = {};
+
+      stockIn.forEach(r => stockInMap[Number(r.week)] = Number(r.received_qty || 0));
+      sales.forEach(r => salesMap[Number(r.week)] = Number(r.sales_qty || 0));
+      transfers.forEach(r => transfersMap[Number(r.week)] = Number(r.transfer_count || 0));
+
+      let tStockIn = 0, tSales = 0, tTransfers = 0, tOutflow = 0, tNet = 0;
+
+      sortedWeeks.forEach(wk => {
+        const si = stockInMap[wk] || 0;
+        const sa = salesMap[wk] || 0;
+        const tr = transfersMap[wk] || 0;
+
+        const yr = getYearForWeek(wk);
+        const periodStr = getWeekRangeString(wk, yr);
+        const outflow = sa + tr;
+        const net = si - outflow;
+
+        tStockIn += si;
+        tSales += sa;
+        tTransfers += tr;
+        tOutflow += outflow;
+        tNet += net;
+
+        // Progress bar percentages
+        const totalActivity = si + outflow;
+        const inPct = totalActivity > 0 ? (si / totalActivity) * 100 : 0;
+        const outPct = totalActivity > 0 ? (outflow / totalActivity) * 100 : 0;
+
+        // Delta Badge
+        let deltaBadge = '';
+        if (net > 0) {
+          deltaBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#3FB950]/15 text-[#3FB950] border border-[#3FB950]/20">+${net.toLocaleString()}</span>`;
+        } else if (net < 0) {
+          deltaBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F78166]/15 text-[#F78166] border border-[#F78166]/20">${net.toLocaleString()}</span>`;
+        } else {
+          deltaBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700">0</span>`;
+        }
+
+        const rowHtml = `
+          <tr>
+            <td class="px-6 py-3.5 font-mono font-bold text-[#F0F6FC]">Week ${wk}</td>
+            <td class="px-6 py-3.5 text-xs text-[#8B949E]">${periodStr}</td>
+            <td class="px-6 py-3.5 text-right font-medium">${si.toLocaleString()}</td>
+            <td class="px-6 py-3.5 text-right font-medium">${sa.toLocaleString()}</td>
+            <td class="px-6 py-3.5 text-right font-medium">${tr.toLocaleString()}</td>
+            <td class="px-6 py-3.5 text-right font-medium text-[#E05C8A]">${outflow.toLocaleString()}</td>
+            <td class="px-6 py-3.5 text-right">${deltaBadge}</td>
+            <td class="px-6 py-3.5 flex justify-center items-center">
+              <div class="w-24 bg-[#161B22] rounded-full h-2 overflow-hidden flex border border-[#30363D] mt-1.5" title="Stock IN (${Math.round(inPct)}%) vs Outflow (${Math.round(outPct)}%)">
+                <div class="bg-[#3FB950]" style="width: ${inPct}%"></div>
+                <div class="bg-[#E05C8A]" style="width: ${outPct}%"></div>
+              </div>
+            </td>
+          </tr>
+        `;
+        tableBody.insertAdjacentHTML('beforeend', rowHtml);
+      });
+
+      // Totals Row
+      const tTotalActivity = tStockIn + tOutflow;
+      const tInPct = tTotalActivity > 0 ? (tStockIn / tTotalActivity) * 100 : 0;
+      const tOutPct = tTotalActivity > 0 ? (tOutflow / tTotalActivity) * 100 : 0;
+
+      let tDeltaBadge = '';
+      if (tNet > 0) {
+        tDeltaBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#3FB950]/20 text-[#3FB950] border border-[#3FB950]/30">+${tNet.toLocaleString()}</span>`;
+      } else if (tNet < 0) {
+        tDeltaBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F78166]/20 text-[#F78166] border border-[#F78166]/30">${tNet.toLocaleString()}</span>`;
+      } else {
+        tDeltaBadge = `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-[#30363D]">0</span>`;
+      }
+
+      tableFooter.innerHTML = `
+        <tr>
+          <td class="px-6 py-4 uppercase text-xs text-[#8B949E]">Totals</td>
+          <td class="px-6 py-4"></td>
+          <td class="px-6 py-4 text-right">${tStockIn.toLocaleString()}</td>
+          <td class="px-6 py-4 text-right">${tSales.toLocaleString()}</td>
+          <td class="px-6 py-4 text-right">${tTransfers.toLocaleString()}</td>
+          <td class="px-6 py-4 text-right text-[#E05C8A]">${tOutflow.toLocaleString()}</td>
+          <td class="px-6 py-4 text-right">${tDeltaBadge}</td>
+          <td class="px-6 py-4 flex justify-center items-center">
+            <div class="w-24 bg-[#0D1117] rounded-full h-2 overflow-hidden flex border border-[#30363D] mt-1" title="Stock IN (${Math.round(tInPct)}%) vs Outflow (${Math.round(tOutPct)}%)">
+              <div class="bg-[#3FB950]" style="width: ${tInPct}%"></div>
+              <div class="bg-[#E05C8A]" style="width: ${tOutPct}%"></div>
+            </div>
+          </td>
+        </tr>
+      `;
+    }
+
+    function buildVendorTable(claims) {
+      const tbody = document.getElementById('vendorTableBody');
+      tbody.innerHTML = '';
+
+      if (claims.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-[#8B949E] italic">No claims data available.</td></tr>`;
+        return;
+      }
+
+      // Sort by item count (transfer_count) descending, select top 25 rows
+      const sortedClaims = [...claims]
+        .sort((a, b) => Number(b.transfer_count || 0) - Number(a.transfer_count || 0))
+        .slice(0, 25);
+
+      // Calculate total claim sum
+      let sumClaims = 0;
+      claims.forEach(c => sumClaims += Number(c.claim_amount || 0));
+
+      sortedClaims.forEach(row => {
+        const prefix = row.Vendor_Prefix || 'UNKN';
+        const items = Number(row.transfer_count || 0);
+        const amount = Number(row.claim_amount || 0);
+        const avg = items > 0 ? (amount / items) : 0;
+        const share = sumClaims > 0 ? (amount / sumClaims) * 100 : 0;
+
+        const rowHtml = `
+          <tr class="hover:bg-[#161B22]/50 transition-colors">
+            <td class="px-6 py-3 font-mono font-bold text-[#F0F6FC]">${prefix}</td>
+            <td class="px-6 py-3 text-right font-medium">${items.toLocaleString()}</td>
+            <td class="px-6 py-3 text-right font-semibold text-[#F78166]">$${amount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+            <td class="px-6 py-3 text-right text-xs text-[#8B949E]">$${avg.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+            <td class="px-6 py-3 pl-10">
+              <div class="flex items-center gap-3">
+                <span class="w-10 text-xs font-semibold text-right">${share.toFixed(1)}%</span>
+                <div class="w-24 bg-[#0D1117] rounded-full h-1.5 overflow-hidden border border-[#30363D] flex-1">
+                  <div class="bg-[#F78166] h-full" style="width: ${share}%"></div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+        tbody.insertAdjacentHTML('beforeend', rowHtml);
+      });
+    }
+
+    // ---- Combined workflow chart: week window + arrows ----
+    const heroState = { labels: [], stockIn: [], sales: [], transfers: [], cumNet: [], start: 0, size: 26 };
+
+    function heroWindowSize() {
+      const w = window.innerWidth;
+      return w < 640 ? 8 : w < 1024 ? 14 : 26;
+    }
+
+    function shiftHeroWindow(dir) {
+      const maxStart = Math.max(0, heroState.labels.length - heroState.size);
+      const step = Math.max(1, Math.floor(heroState.size / 2));
+      heroState.start = Math.min(maxStart, Math.max(0, heroState.start + dir * step));
+      renderHeroChart();
+    }
+
+    function renderHeroChart() {
+      const { start, size, labels } = heroState;
+      const end = Math.min(labels.length, start + size);
+      const sl = arr => arr.slice(start, end);
+
+      const prev = document.getElementById('heroPrev');
+      const next = document.getElementById('heroNext');
+      prev.disabled = start <= 0;
+      next.disabled = end >= labels.length;
+      document.getElementById('heroRange').textContent =
+        labels.length ? `${labels[start]} \u2013 ${labels[end - 1]}` : '';
+
+      if (activeCharts.hero) { activeCharts.hero.destroy(); activeCharts.hero = null; }
+      const ctx = document.getElementById('heroChart').getContext('2d');
+      activeCharts.hero = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: sl(labels),
+          datasets: [
+            { label: 'Stock IN', data: sl(heroState.stockIn), stack: 'in',
+              backgroundColor: 'rgba(63, 185, 80, 0.85)', borderColor: '#3FB950', borderWidth: 1, borderRadius: 3, yAxisID: 'y', order: 2 },
+            { label: 'Sales (OUT)', data: sl(heroState.sales), stack: 'out',
+              backgroundColor: 'rgba(88, 166, 255, 0.85)', borderColor: '#58A6FF', borderWidth: 1, borderRadius: 0, yAxisID: 'y', order: 2 },
+            { label: 'Vendor Transfers', data: sl(heroState.transfers), stack: 'out',
+              backgroundColor: 'rgba(210, 153, 34, 0.85)', borderColor: '#D29922', borderWidth: 1, borderRadius: 3, yAxisID: 'y', order: 2 },
+            { label: 'Cumulative Net', data: sl(heroState.cumNet), type: 'line',
+              borderColor: '#BC8CFF', backgroundColor: 'rgba(188, 140, 255, 0.1)', borderWidth: 2.5, tension: 0.35,
+              pointRadius: 4, pointBackgroundColor: '#BC8CFF', yAxisID: 'y1', order: 1 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#161B22', titleColor: '#F0F6FC', bodyColor: '#C9D1D9',
+              borderColor: '#30363D', borderWidth: 1, padding: 10,
+              callbacks: {
+                footer: items => {
+                  const i = items[0].dataIndex + start;
+                  return `Combined outflow: ${(heroState.sales[i] + heroState.transfers[i]).toLocaleString()}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true, title: { display: true, text: 'Volume Units' }, ticks: { color: '#8B949E' } },
+            y1: { position: 'right', title: { display: true, text: 'Cumulative Change' }, grid: { display: false }, ticks: { color: '#8B949E' } }
+          }
+        }
+      });
+    }
+
+    let heroResizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(heroResizeTimer);
+      heroResizeTimer = setTimeout(() => {
+        const newSize = heroWindowSize();
+        if (newSize !== heroState.size && heroState.labels.length) {
+          heroState.size = newSize;
+          heroState.start = Math.max(0, heroState.labels.length - newSize);
+          renderHeroChart();
+        }
+      }, 200);
+    });
+
+    function buildCharts(stockIn, sales, transfers, claims) {
+      // 1. Collect week lists and sort
+      const weekSet = new Set();
+      stockIn.forEach(r => weekSet.add(Number(r.week)));
+      sales.forEach(r => weekSet.add(Number(r.week)));
+      transfers.forEach(r => weekSet.add(Number(r.week)));
+
+      const weeks = Array.from(weekSet).sort((a, b) => a - b); // Ascending (oldest to newest for charts)
+      const weekLabels = weeks.map(w => `Week ${w}`);
+
+      // Map values
+      const stockInMap = {};
+      const salesMap = {};
+      const transfersMap = {};
+
+      stockIn.forEach(r => stockInMap[Number(r.week)] = Number(r.received_qty || 0));
+      sales.forEach(r => salesMap[Number(r.week)] = Number(r.sales_qty || 0));
+      transfers.forEach(r => transfersMap[Number(r.week)] = Number(r.transfer_count || 0));
+
+      const stockInData = weeks.map(w => stockInMap[w] || 0);
+      const salesData = weeks.map(w => salesMap[w] || 0);
+      const transfersData = weeks.map(w => transfersMap[w] || 0);
+
+      // Combined Outflow & Cumulative Net calculation
+      const outflowData = [];
+      const cumulativeNetData = [];
+      let cumulativeNetRunning = 0;
+
+      for (let i = 0; i < weeks.length; i++) {
+        const inQty = stockInData[i];
+        const outQty = salesData[i] + transfersData[i];
+        outflowData.push(outQty);
+
+        cumulativeNetRunning += (inQty - outQty);
+        cumulativeNetData.push(cumulativeNetRunning);
+      }
+
+      // Chart.js Style Defaults
+      Chart.defaults.color = '#8B949E';
+      Chart.defaults.borderColor = 'rgba(48, 54, 61, 0.4)';
+      Chart.defaults.font.family = 'Inter';
+
+      // --- COMBINED WORKFLOW CHART (paged by week window) ---
+      heroState.labels = weekLabels;
+      heroState.stockIn = stockInData;
+      heroState.sales = salesData;
+      heroState.transfers = transfersData;
+      heroState.cumNet = cumulativeNetData;
+      heroState.size = heroWindowSize();
+      heroState.start = Math.max(0, weekLabels.length - heroState.size); // open on latest weeks
+      renderHeroChart();
+
+      // --- VENDOR CLAIM CHART ---
+      const vendorCtx = document.getElementById('chartVendorClaim').getContext('2d');
+      const sortedClaims = [...claims].sort((a, b) => Number(b.claim_amount || 0) - Number(a.claim_amount || 0)).slice(0, 15);
+      const vendorLabels = sortedClaims.map(c => c.Vendor_Prefix || 'UNKN');
+      const vendorAmounts = sortedClaims.map(c => Number(c.claim_amount || 0));
+
+      activeCharts.vendor = new Chart(vendorCtx, {
+        type: 'bar',
+        data: {
+          labels: vendorLabels,
+          datasets: [{
+            label: 'Claim Value ($)',
+            data: vendorAmounts,
+            backgroundColor: 'rgba(247, 129, 102, 0.8)',
+            borderColor: '#F78166',
+            borderWidth: 1.5,
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y', // Makes it horizontal
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              ticks: { callback: (val) => '$' + Number(val).toLocaleString() }
+            },
+            y: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', loadData);
+  </script>
+</body>
+</html>
